@@ -94,6 +94,8 @@ export default async function handler(req, res) {
 
     const geminiKey = cleanEnvKey(process.env.GEMINI_API_KEY, 'GEMINI_API_KEY');
     const nvidiaKey = cleanEnvKey(process.env.NVIDIA_API_KEY, 'NVIDIA_API_KEY');
+    const cfAccount = String(process.env.CLOUDFLARE_ACCOUNT_ID || process.env.R2_ACCOUNT_ID || '').trim();
+    const cfAiToken = cleanEnvKey(process.env.CLOUDFLARE_AI_TOKEN, 'CLOUDFLARE_AI_TOKEN');
 
     if (!hasCustomKey && geminiKey) {
       const result = await callGemini(geminiKey, reqModel, messages, maxTokens, temperature);
@@ -101,6 +103,19 @@ export default async function handler(req, res) {
         return res.status(200).json(result.data);
       }
       return res.status(result.status).json({ error: result.error });
+    }
+
+    if (!hasCustomKey && !nvidiaKey && cfAccount && cfAiToken) {
+      const cfModel = reqModel.startsWith('@cf/') ? reqModel : '@cf/meta/llama-3.1-8b-instruct';
+      const cfResp = await fetch(`https://api.cloudflare.com/client/v4/accounts/${cfAccount}/ai/v1/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfAiToken}` },
+        body: JSON.stringify({ model: cfModel, messages, max_tokens: Math.min(maxTokens, 4096), stream: false })
+      });
+      if (!cfResp.ok) {
+        return res.status(502).json({ error: `Upstream Cloudflare Workers AI returned HTTP ${cfResp.status}` });
+      }
+      return res.status(200).json(await cfResp.json());
     }
 
     if (!hasCustomKey && !nvidiaKey) {

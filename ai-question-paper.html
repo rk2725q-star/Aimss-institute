@@ -459,6 +459,17 @@
           </div>
 
           <div class="qp-field">
+            <label for="qpR2Pdf">☁️ Reference PDF from Cloudflare R2 (Optional)</label>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <select id="qpR2Pdf" class="qp-select" style="flex:1;">
+                <option value="">-- Optional: Pick an uploaded PDF --</option>
+              </select>
+              <button type="button" class="qp-btn-sm" id="btnLoadR2Pdfs">↻ Load PDFs</button>
+            </div>
+            <div id="qpR2Status" style="font-size:.76rem;color:#64748b;margin-top:4px;"></div>
+          </div>
+
+          <div class="qp-field">
             <label for="qpTopics">Chapters / Syllabus Topics</label>
             <textarea id="qpTopics" class="qp-textarea" rows="3" placeholder="e.g. Electricity, Ohm's Law, Series & Parallel Circuits" required></textarea>
           </div>
@@ -543,7 +554,9 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="assets/js/supabase-auth.js?v=2"></script>
+  <script src="assets/js/drive.js?v=5"></script>
   <script src="assets/js/ai-resilience.js?v=11"></script>
   <script src="assets/js/rag-engine.js?v=1"></script>
   <script>
@@ -553,6 +566,61 @@
       const STORAGE_KEY = 'draimss_saved_question_papers_v1';
       let currentPaper = null;
       let activeTab = 'paper';
+      let r2PdfContext = '';
+
+      if (window.pdfjsLib) {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      }
+
+      async function loadR2PdfList() {
+        const sel = document.getElementById('qpR2Pdf');
+        const st = document.getElementById('qpR2Status');
+        if (!window.DrDrive) return;
+        st.textContent = 'Loading PDFs from Cloudflare R2…';
+        try {
+          const { files } = await window.DrDrive.listFiles('');
+          const pdfs = (files || []).filter(f => (f.mimeType === 'application/pdf' || /\.pdf$/i.test(f.name)));
+          sel.innerHTML = '<option value="">-- Optional: Pick an uploaded PDF --</option>';
+          pdfs.forEach(f => {
+            const opt = document.createElement('option');
+            opt.value = f.path;
+            opt.textContent = f.displayName || f.name;
+            sel.appendChild(opt);
+          });
+          st.textContent = pdfs.length ? `Found ${pdfs.length} PDF(s) in Cloudflare R2.` : 'No PDFs found in R2 yet.';
+        } catch (err) {
+          st.textContent = err?.message || 'Sign in to load R2 PDFs.';
+        }
+      }
+
+      async function extractPdfTextFromR2(path) {
+        const st = document.getElementById('qpR2Status');
+        if (!path) { r2PdfContext = ''; st.textContent = ''; return; }
+        if (!window.pdfjsLib || !window.DrDrive) return;
+        st.textContent = 'Reading PDF pages from R2…';
+        try {
+          const url = window.DrDrive.getPreviewUrl(path);
+          const pdf = await window.pdfjsLib.getDocument(url).promise;
+          const maxPages = Math.min(pdf.numPages, 8);
+          let text = '';
+          for (let p = 1; p <= maxPages && text.length < 4500; p++) {
+            const page = await pdf.getPage(p);
+            const content = await page.getTextContent();
+            text += content.items.map(it => it.str).join(' ') + '\n';
+          }
+          r2PdfContext = text.trim().slice(0, 4000);
+          st.textContent = r2PdfContext
+            ? `✓ Extracted ${r2PdfContext.length} chars from ${maxPages} page(s).`
+            : 'PDF loaded (scanned/image PDF — enter topics manually).';
+        } catch (err) {
+          r2PdfContext = '';
+          st.textContent = 'Could not read PDF text: ' + (err?.message || 'error');
+        }
+      }
+
+      document.getElementById('btnLoadR2Pdfs')?.addEventListener('click', loadR2PdfList);
+      document.getElementById('qpR2Pdf')?.addEventListener('change', (e) => extractPdfTextFromR2(e.target.value));
 
       function escHtml(s) {
         return String(s == null ? '' : s)
@@ -979,6 +1047,8 @@
           if (bp.bC > 0) secSpecs.push(`Section B (Short Answer): ${bp.bC} questions, ${bp.bM} mark(s) each`);
           if (bp.cC > 0) secSpecs.push(`Section C (Long / Descriptive Answer): ${bp.cC} questions, ${bp.cM} mark(s) each${includeChoice ? ', include an "orQuestion" string for internal OR choice' : ''}`);
 
+          const combinedContext = [r2PdfContext, ragContext].filter(Boolean).join('\n\n');
+
           const prompt = `You are a senior ${meta.board} board exam paper setter for ${meta.institution}.
 Generate a complete, exam-quality question paper and answer key strictly as VALID JSON (no markdown fences, no commentary outside JSON).
 
@@ -993,7 +1063,7 @@ Exam Details:
 
 Required Sections:
 ${secSpecs.map((s, i) => `${i + 1}. ${s}`).join('\n')}
-${ragContext ? `\nReference Syllabus Notes:\n${ragContext.slice(0, 3500)}\n` : ''}
+${combinedContext ? `\nReference Syllabus / PDF Notes:\n${combinedContext.slice(0, 4500)}\n` : ''}
 
 Return strictly this JSON structure:
 {

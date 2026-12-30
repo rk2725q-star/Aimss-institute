@@ -1,15 +1,34 @@
 /**
  * ═══════════════════════════════════════════════════════════════════
- *  Dr.AIMSS — Razorpay UI-First Checkout Adapter (payment-ui.js)
+ *  Dr.AIMSS — Razorpay Checkout Adapter (payment-ui.js)
  *
- *  Provides a realistic Razorpay-style checkout modal for UI-first
- *  development. Designed so live Razorpay Standard Checkout (`checkout.js`)
- *  + `/api/razorpay/create-order` + `/api/razorpay/verify` can replace
- *  `_runMockCheckout` without changing any calling page.
+ *  Uses live Razorpay Standard Checkout (`checkout.js`) +
+ *  `/api/razorpay/create-order` + `/api/razorpay/verify` when
+ *  RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET are configured on the server,
+ *  and falls back to UI Preview Mode if keys are not yet configured.
  * ═══════════════════════════════════════════════════════════════════
  */
 (function () {
   'use strict';
+
+  let _rzpScriptPromise = null;
+
+  function loadRazorpayScript() {
+    if (window.Razorpay) return Promise.resolve();
+    if (_rzpScriptPromise) return _rzpScriptPromise;
+    _rzpScriptPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      s.async = true;
+      s.onload = () => resolve();
+      s.onerror = () => {
+        _rzpScriptPromise = null;
+        reject(new Error('Failed to load Razorpay Checkout script.'));
+      };
+      document.head.appendChild(s);
+    });
+    return _rzpScriptPromise;
+  }
 
   function injectStyles() {
     if (document.getElementById('drPayStyles')) return;
@@ -54,7 +73,90 @@
     return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  function openCheckout({ amountInr, title, description = '', prefill = {}, metadata = {}, onSuccess, onDismiss }) {
+  async function openCheckout(opts) {
+    const { amountInr, title, description = '', prefill = {}, metadata = {}, onSuccess, onDismiss } = opts;
+
+    try {
+      const orderResp = await fetch('/api/razorpay/create-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amountInr, title, description, metadata }),
+      });
+
+      if (orderResp.status === 503) {
+        // Razorpay keys not configured on server yet — fall back to UI Preview modal
+        _runMockCheckout(opts);
+        return;
+      }
+
+      const order = await orderResp.json().catch(() => ({}));
+      if (!orderResp.ok || !order.orderId || !order.keyId) {
+        throw new Error(order.error || 'Could not initialize Razorpay order.');
+      }
+
+      await loadRazorpayScript();
+
+      const rzp = new window.Razorpay({
+        key: order.keyId,
+        amount: order.amount,
+        currency: order.currency || 'INR',
+        name: 'Dr.AIMSS Educational Academy',
+        description: title || description || 'Academy Payment',
+        order_id: order.orderId,
+        prefill: {
+          name: prefill.name || '',
+          email: prefill.email || '',
+          contact: prefill.contact || '',
+        },
+        notes: metadata,
+        theme: { color: '#C2185B' },
+        handler: async (response) => {
+          const verifyResp = await fetch('/api/razorpay/verify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+            }),
+          });
+          const verified = await verifyResp.json().catch(() => ({}));
+          if (!verifyResp.ok || !verified.verified) {
+            alert(verified.error || 'Payment verification failed. Please contact support.');
+            if (typeof onDismiss === 'function') onDismiss();
+            return;
+          }
+          if (typeof onSuccess === 'function') {
+            onSuccess({
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+              method: 'Razorpay',
+              amountInr: Number(amountInr || 0),
+              paidAt: new Date().toISOString(),
+              metadata,
+              isMock: false,
+            });
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            if (typeof onDismiss === 'function') onDismiss();
+          },
+        },
+      });
+
+      rzp.on('payment.failed', (resp) => {
+        alert(resp?.error?.description || 'Payment failed. Please try again.');
+      });
+      rzp.open();
+    } catch (err) {
+      alert(err?.message || 'Unable to start Razorpay checkout.');
+      if (typeof onDismiss === 'function') onDismiss();
+    }
+  }
+
+  function _runMockCheckout({ amountInr, title, description = '', prefill = {}, metadata = {}, onSuccess, onDismiss }) {
     injectStyles();
 
     const overlay = document.createElement('div');
