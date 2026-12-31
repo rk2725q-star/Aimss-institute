@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Admission & ₹99 Verification | Dr.AIMSS EDUCATIONAL ACADEMY</title>
+  <title>Admission & ₹1 Verification | Dr.AIMSS EDUCATIONAL ACADEMY</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -68,7 +68,7 @@
   <main class="adm-wrap">
     <div class="adm-stepper" id="admStepper">
       <div class="adm-step done"><span class="adm-step-num">1</span>Register / Profile</div>
-      <div class="adm-step active" id="stepPay"><span class="adm-step-num">2</span>Pay ₹99 Fee</div>
+      <div class="adm-step active" id="stepPay"><span class="adm-step-num">2</span>Pay ₹1 Fee</div>
       <div class="adm-step" id="stepId"><span class="adm-step-num">3</span>Digital ID Card</div>
       <div class="adm-step" id="stepCourse"><span class="adm-step-num">4</span>Choose Course</div>
     </div>
@@ -77,7 +77,7 @@
       <section class="adm-card">
         <span style="display:inline-block;font-size:.72rem;font-weight:800;color:#C2185B;background:rgba(194,24,91,0.08);border:1px solid rgba(194,24,91,0.22);padding:4px 10px;border-radius:999px;margin-bottom:10px;">MANDATORY STEP 1</span>
         <h1 style="font-size:1.75rem;margin-bottom:6px;">Institute Admission &amp; Identity Verification</h1>
-        <p class="adm-sub">Every Student, Teacher, and Staff member completes one-time admission (₹99) to receive an official Admission ID and Digital Identity Card before accessing courses.</p>
+        <p class="adm-sub">Every Student, Teacher, and Staff member completes one-time admission (₹1) to receive an official Admission ID and Digital Identity Card before accessing courses.</p>
 
         <div class="role-pills" id="rolePills">
           <button type="button" class="role-pill active" data-role="student">🎓 Student</button>
@@ -143,7 +143,7 @@
         </form>
 
         <div class="adm-paid-banner" id="paidBanner" style="display:none;">
-          <div style="font-weight:800;color:#4ade80;font-size:1rem;">✅ Admission Verified &amp; ₹99 Paid</div>
+          <div style="font-weight:800;color:#4ade80;font-size:1rem;">✅ Admission Verified &amp; ₹1 Paid</div>
           <div style="font-size:.84rem;color:#6E615A;margin-top:4px;">Your unique Admission ID has been generated:</div>
           <div class="adm-id-chip" id="generatedAdmId">—</div>
           <div class="adm-actions">
@@ -155,7 +155,7 @@
 
       <aside class="adm-card fee-summary">
         <span style="font-size:.74rem;font-weight:800;letter-spacing:.06em;color:#C2185B;">ADMISSION CHECKOUT</span>
-        <div class="fee-price">₹99 <span style="font-size:.88rem;font-weight:700;color:#94a3b8;">One-Time</span></div>
+        <div class="fee-price">₹1 <span style="font-size:.88rem;font-weight:700;color:#94a3b8;">One-Time</span></div>
         <div style="font-size:.82rem;color:#6E615A;">Mandatory Institute Registration &amp; Digital ID Activation</div>
 
         <ul class="fee-list">
@@ -165,7 +165,7 @@
           <li>✓ Gateway: <strong>Razorpay</strong> (UPI / Cards / Netbanking)</li>
         </ul>
 
-        <button type="button" class="btn-pay" id="payAdmissionBtn">Pay ₹99 via Razorpay →</button>
+        <button type="button" class="btn-pay" id="payAdmissionBtn">Pay ₹1 via Razorpay →</button>
 
         <div style="margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.08);font-size:.76rem;color:#94a3b8;">
           Already completed admission?
@@ -259,7 +259,7 @@
         document.getElementById('stepId').classList.add('done');
         document.getElementById('stepCourse').classList.add('active');
         payBtn.disabled = true;
-        payBtn.textContent = '✓ ₹99 Admission Fee Paid';
+        payBtn.textContent = '✓ ₹1 Admission Fee Paid';
         const nextLink = document.getElementById('nextStepLink');
         if (u.role === 'teacher') {
           nextLink.href = 'command-center.html';
@@ -283,7 +283,7 @@
         const instId   = (instEl.value.trim() || 'DRAIMSS01').toUpperCase();
 
         if (!fullName || !email || !phone) {
-          errEl.textContent = 'Please enter Full Name, Email, and Mobile Number before paying ₹99.';
+          errEl.textContent = 'Please enter Full Name, Email, and Mobile Number before paying ₹1.';
           return;
         }
 
@@ -303,7 +303,7 @@
         DrPlatform.updateUserProfile(user.id, patch);
 
         DrPay.openCheckout({
-          amountInr: 99,
+          amountInr: 1,
           title: 'Dr.AIMSS Academy — Admission Fee',
           description: 'One-Time Admission & Digital ID Card',
           prefill: { name: fullName, email, phone },

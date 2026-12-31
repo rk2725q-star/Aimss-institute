@@ -322,15 +322,15 @@
 
         admLine.textContent = user.admissionPaid
           ? `Admission ID: ${user.admissionId} · Class ${user.classLevel || '—'} (${(user.board || 'CBSE').toUpperCase()})`
-          : 'Action required: Complete ₹99 admission & generate your Digital ID Card.';
+          : 'Action required: Complete ₹1 admission & generate your Digital ID Card.';
 
         if (!user.admissionPaid) {
           subPill.textContent = 'Admission Pending';
           subPill.style.background = 'rgba(30,58,95,0.12)';
           subPill.style.color = '#162C49';
           subBody.innerHTML = `
-            <p style="margin:0 0 12px;">Pay the one-time <strong>₹99 admission fee</strong> to unlock your Digital ID Card and Course Selection.</p>
-            <a href="admission.html" class="btn" style="font-size:.82rem;padding:8px 14px;">Pay ₹99 Admission Now →</a>
+            <p style="margin:0 0 12px;">Pay the one-time <strong>₹1 admission fee</strong> to unlock your Digital ID Card and Course Selection.</p>
+            <a href="admission.html" class="btn" style="font-size:.82rem;padding:8px 14px;">Pay ₹1 Admission Now →</a>
           `;
           if (sidePlan) sidePlan.textContent = 'Admission Pending';
         } else if (!enr || enr.isExpired) {

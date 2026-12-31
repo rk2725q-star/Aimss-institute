@@ -128,7 +128,7 @@
     return {
       version: 1,
       settings: {
-        admissionFeeInr: 99,
+        admissionFeeInr: 1,
         requireAdmissionForTeachers: true,
         requireAdmissionForStaff: true,
         defaultPassingPct: 40,
@@ -238,7 +238,7 @@
           email: 'aarav.k@aimss.edu',
           type: 'admission',
           label: 'One-Time Admission & ID Card Fee',
-          amountInr: 99,
+          amountInr: 1,
           method: 'UPI',
           gateway: 'razorpay_ui',
           orderId: 'order_rzp_seed101',
@@ -490,7 +490,7 @@
         email: merged.email || '',
         type: 'admission',
         label: 'One-Time Admission & Digital ID Card Fee',
-        amountInr: state.settings.admissionFeeInr || 99,
+        amountInr: state.settings.admissionFeeInr || 1,
         method: paymentResult?.method || 'UPI',
         gateway: paymentResult?.isMock ? 'razorpay_ui' : 'razorpay',
         orderId: paymentResult?.razorpay_order_id || ('order_mock_' + Date.now()),

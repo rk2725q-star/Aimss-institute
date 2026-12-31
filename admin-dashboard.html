@@ -219,7 +219,7 @@
     </a>
 
     <div class="sidebar-label">Admissions &amp; Fees</div>
-    <a class="nav-item" onclick="showSection('admissions')" id="nav-admissions">🪪 Admissions (₹99)</a>
+    <a class="nav-item" onclick="showSection('admissions')" id="nav-admissions">🪪 Admissions (₹1)</a>
     <a class="nav-item" onclick="showSection('idcards')" id="nav-idcards">🎴 ID Cards</a>
     <a class="nav-item" onclick="showSection('courses')" id="nav-courses">📚 Courses &amp; Pricing</a>
     <a class="nav-item" onclick="showSection('payments')" id="nav-payments">💳 Payments</a>
@@ -576,9 +576,9 @@
       </div>
     </div>
 
-    <!-- ─── ADMISSIONS (₹99) ─── -->
+    <!-- ─── ADMISSIONS (₹1) ─── -->
     <div id="section-admissions" class="section-area" style="display:none;">
-      <div class="page-header"><h1>🪪 Admissions &amp; <span>₹99 Payments</span></h1><p>View registered members, ₹99 admission fee status, and issue/verify Admission IDs.</p></div>
+      <div class="page-header"><h1>🪪 Admissions &amp; <span>₹1 Payments</span></h1><p>View registered members, ₹1 admission fee status, and issue/verify Admission IDs.</p></div>
       <div class="section-panel">
         <div class="panel-header">
           <div class="panel-title">Registered Users &amp; Admission Status</div>
@@ -587,7 +587,7 @@
           </div>
         </div>
         <div style="overflow-x:auto;">
-          <table class="data-table"><thead><tr><th>Member</th><th>Role</th><th>Class / Dept</th><th>Admission ID</th><th>₹99 Fee</th><th>Action</th></tr></thead><tbody id="admAdminBody"></tbody></table>
+          <table class="data-table"><thead><tr><th>Member</th><th>Role</th><th>Class / Dept</th><th>Admission ID</th><th>₹1 Fee</th><th>Action</th></tr></thead><tbody id="admAdminBody"></tbody></table>
         </div>
       </div>
     </div>
@@ -622,7 +622,7 @@
 
     <!-- ─── PAYMENTS LEDGER ─── -->
     <div id="section-payments" class="section-area" style="display:none;">
-      <div class="page-header"><h1>💳 Payments &amp; <span>Revenue</span></h1><p>Track all ₹99 admission fees and course subscription payments (Razorpay UI / Live ready).</p></div>
+      <div class="page-header"><h1>💳 Payments &amp; <span>Revenue</span></h1><p>Track all ₹1 admission fees and course subscription payments (Razorpay UI / Live ready).</p></div>
       <div class="stats-grid" id="payRevenueCards" style="margin-bottom:18px;"></div>
       <div class="section-panel">
         <div class="panel-header"><div class="panel-title">Payment Transactions</div><button class="panel-btn" onclick="exportPaymentsCSV()">⬇ Export Revenue CSV</button></div>
@@ -663,8 +663,8 @@
       <div class="page-header"><h1>🔑 Teachers &amp; <span>Staff Permissions</span></h1><p>Assign teachers to departments/classes and configure staff permissions &amp; admission fee rules.</p></div>
       <div class="section-panel" style="padding:18px;">
         <div style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:16px;padding:12px;border-radius:12px;background:rgba(255,255,255,0.02);border:1px solid var(--border);">
-          <label style="font-size:.82rem;color:#1D1715;display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" id="cfgTeacherFee" onchange="saveFeeGateSettings()" /> Require ₹99 Admission Fee for Teachers</label>
-          <label style="font-size:.82rem;color:#1D1715;display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" id="cfgStaffFee" onchange="saveFeeGateSettings()" /> Require ₹99 Admission Fee for Other Staff</label>
+          <label style="font-size:.82rem;color:#1D1715;display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" id="cfgTeacherFee" onchange="saveFeeGateSettings()" /> Require ₹1 Admission Fee for Teachers</label>
+          <label style="font-size:.82rem;color:#1D1715;display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" id="cfgStaffFee" onchange="saveFeeGateSettings()" /> Require ₹1 Admission Fee for Other Staff</label>
         </div>
         <div style="overflow-x:auto;">
           <table class="data-table"><thead><tr><th>Member</th><th>Role</th><th>Assigned Department</th><th>Permissions / Classes</th><th>Action</th></tr></thead><tbody id="adminStaffBody"></tbody></table>
@@ -859,8 +859,8 @@ function renderAdminAdmissions() {
       <td><span class="badge ${u.role==='teacher'?'badge-teacher':'badge-student'}">${DrPlatform.escHtml(u.role)}</span></td>
       <td>${u.role==='student' ? `Class ${DrPlatform.escHtml(u.classLevel||'—')}` : DrPlatform.escHtml(u.department||'—')}</td>
       <td><code>${DrPlatform.escHtml(u.admissionId || 'Pending')}</code></td>
-      <td>${u.admissionPaid ? '<span class="badge badge-pass">✓ ₹99 Paid</span>' : '<span class="badge badge-fail">Pending</span>'}</td>
-      <td>${!u.admissionPaid ? `<button class="panel-btn active" onclick="adminMarkPaid('${u.id}')">Mark ₹99 Paid</button>` : `<button class="panel-btn" onclick="showSection('idcards')">View ID</button>`}</td>
+      <td>${u.admissionPaid ? '<span class="badge badge-pass">✓ ₹1 Paid</span>' : '<span class="badge badge-fail">Pending</span>'}</td>
+      <td>${!u.admissionPaid ? `<button class="panel-btn active" onclick="adminMarkPaid('${u.id}')">Mark ₹1 Paid</button>` : `<button class="panel-btn" onclick="showSection('idcards')">View ID</button>`}</td>
     </tr>`).join('');
 }
 
@@ -926,7 +926,7 @@ function renderAdminPayments() {
   const crsRev = pays.filter(p => p.type === 'course').reduce((s, p) => s + Number(p.amountInr || 0), 0);
   document.getElementById('payRevenueCards').innerHTML = `
     <div class="stat-card gold"><span class="stat-icon">💰</span><div class="stat-value">${DrPlatform.formatINR(totalRev)}</div><div class="stat-label">Total Revenue</div></div>
-    <div class="stat-card teal"><span class="stat-icon">🪪</span><div class="stat-value">${DrPlatform.formatINR(admRev)}</div><div class="stat-label">₹99 Admissions</div></div>
+    <div class="stat-card teal"><span class="stat-icon">🪪</span><div class="stat-value">${DrPlatform.formatINR(admRev)}</div><div class="stat-label">₹1 Admissions</div></div>
     <div class="stat-card green"><span class="stat-icon">📚</span><div class="stat-value">${DrPlatform.formatINR(crsRev)}</div><div class="stat-label">Course Subscriptions</div></div>
   `;
   document.getElementById('adminPaymentsBody').innerHTML = pays.map(p => `

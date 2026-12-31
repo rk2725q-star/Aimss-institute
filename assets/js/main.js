@@ -3160,7 +3160,7 @@ function initMobileNav() {
       </div>
       <nav class="mobile-nav-links">
         <a href="index.html">🏠 Home</a>
-        <a href="admission.html">🪪 Admission (₹99)</a>
+        <a href="admission.html">🪪 Admission (₹1)</a>
         <a href="id-card.html">🎴 Digital ID Card</a>
         <a href="courses.html">💳 Courses &amp; Fees</a>
         <a href="index.html#programs">📖 Programs</a>

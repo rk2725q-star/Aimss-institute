@@ -94,10 +94,10 @@
           gateEl.innerHTML = `
             <div class="sub-banner locked">
               <div>
-                <strong style="color:#162C49;font-size:.96rem;">🔒 ₹99 Admission Required Before Course Enrollment</strong>
-                <div style="font-size:.83rem;color:#6E615A;margin-top:3px;">Complete your admission form and ₹99 verification first to unlock course checkout.</div>
+                <strong style="color:#162C49;font-size:.96rem;">🔒 ₹1 Admission Required Before Course Enrollment</strong>
+                <div style="font-size:.83rem;color:#6E615A;margin-top:3px;">Complete your admission form and ₹1 verification first to unlock course checkout.</div>
               </div>
-              <a href="admission.html" class="btn-mini" style="background:#ffd700;color:#041218;border:none;font-weight:800;">Pay ₹99 Admission →</a>
+              <a href="admission.html" class="btn-mini" style="background:#ffd700;color:#041218;border:none;font-weight:800;">Pay ₹1 Admission →</a>
             </div>`;
         } else {
           gateEl.innerHTML = '';
@@ -174,7 +174,7 @@
 
               ${isEnrolled
                 ? `<a href="student-dashboard.html" class="crs-cta" style="text-align:center;text-decoration:none;background:#4ade80;">✓ Active — Go to Course →</a>`
-                : `<button type="button" class="crs-cta" onclick="window._checkoutCourse('${c.id}')">${!user.admissionPaid ? '🔒 Complete ₹99 Admission First' : `Enroll (${isYearly ? 'Yearly' : 'Monthly'}) · ${DrPlatform.formatINR(offerPrice)}`}</button>`}
+                : `<button type="button" class="crs-cta" onclick="window._checkoutCourse('${c.id}')">${!user.admissionPaid ? '🔒 Complete ₹1 Admission First' : `Enroll (${isYearly ? 'Yearly' : 'Monthly'}) · ${DrPlatform.formatINR(offerPrice)}`}</button>`}
             </article>
           `;
         }).join('');
