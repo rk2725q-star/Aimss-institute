@@ -1044,12 +1044,26 @@ Requirements:
 
 
     try {
+      const isMcqChat = ACTIVE_CHAT_MODE === 'mcq';
+      let chatUserMsg = msg;
+      let chatOpts = {};
+      if (isMcqChat) {
+        const v = buildMcqVariationDirective('chat::' + msg.slice(0, 40));
+        chatUserMsg = `${msg}\n\n[Quiz Variant ID: ${v.variantId} | Focus: ${v.angle}. Generate completely NEW, unique questions.]${v.avoidBlock}`;
+        chatOpts = { temperature: 1.0 };
+      }
       const result = await callAIWithFallback(
-        [{role:'system', content: finalSystemPrompt}, {role:'user', content: msg}],
-        mode.maxTokens
+        [{role:'system', content: finalSystemPrompt}, {role:'user', content: chatUserMsg}],
+        mode.maxTokens,
+        chatOpts
       );
       clearInterval(queueTimer);
       thinking.remove();
+
+      if (result && isMcqChat && typeof parseMcqText === 'function') {
+        const parsedChatQs = parseMcqText(result.text);
+        if (parsedChatQs.length) rememberMcqStems('chat::' + msg.slice(0, 40), parsedChatQs);
+      }
 
       if (!result) {
         const reason = typeof window.getLastAIError === 'function' ? window.getLastAIError() : '';
@@ -1600,7 +1614,8 @@ function initAiPdfGenerator() {
     }
     status.textContent = 'Generating notes with AI...';
     try {
-      const promptText = `Create clean study notes for students.
+      const pdfVariant = `PDF-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+      const promptText = `Create clean study notes for students (Variant: ${pdfVariant} — use fresh examples and fresh practice questions).
 Topic: ${topic}
 Class/Grade: ${grade || "General"}
 Format:
@@ -1608,12 +1623,12 @@ Format:
 2) Core concepts
 3) Important formulas/facts
 4) 5 quick revision points
-5) 3 short practice questions
+5) 3 short practice questions (vary these each time)
 Keep it concise and exam oriented.`;
 
       const result = await callAIWithFallback([
         { role: 'user', content: promptText }
-      ], 900);
+      ], 900, { temperature: 0.95 });
 
       if (!result) {
         status.textContent = 'AI unavailable. Please try again.';
@@ -1928,6 +1943,63 @@ function parseMcqText(raw) {
   return questions;
 }
 
+/** Fisher-Yates shuffle for MCQ questions AND their options (keeps correct index `c` synced) */
+function shuffleMcqQuestions(questions) {
+  if (!Array.isArray(questions)) return [];
+  const cloned = questions.map(item => {
+    const opts = Array.isArray(item.a) ? [...item.a] : [];
+    const indexed = opts.map((text, idx) => ({ text, isCorrect: idx === item.c }));
+    for (let i = indexed.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [indexed[i], indexed[j]] = [indexed[j], indexed[i]];
+    }
+    const newCorrect = Math.max(0, indexed.findIndex(o => o.isCorrect));
+    return { q: item.q, a: indexed.map(o => o.text), c: newCorrect };
+  });
+  for (let i = cloned.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [cloned[i], cloned[j]] = [cloned[j], cloned[i]];
+  }
+  return cloned;
+}
+
+const RECENT_MCQ_KEY = 'aimss-recent-mcqs';
+function getRecentMcqStems(scopeKey) {
+  try {
+    const store = JSON.parse(localStorage.getItem(RECENT_MCQ_KEY) || '{}');
+    const k = String(scopeKey || 'default').toLowerCase().trim();
+    return Array.isArray(store[k]) ? store[k] : [];
+  } catch (_) { return []; }
+}
+function rememberMcqStems(scopeKey, questions) {
+  try {
+    const store = JSON.parse(localStorage.getItem(RECENT_MCQ_KEY) || '{}');
+    const k = String(scopeKey || 'default').toLowerCase().trim();
+    const prev = Array.isArray(store[k]) ? store[k] : [];
+    const fresh = (questions || [])
+      .map(item => String(item?.q || '').trim().replace(/\s+/g, ' ').slice(0, 140))
+      .filter(Boolean);
+    store[k] = [...fresh, ...prev].slice(0, 35);
+    localStorage.setItem(RECENT_MCQ_KEY, JSON.stringify(store));
+  } catch (_) {}
+}
+function buildMcqVariationDirective(scopeKey) {
+  const variantId = `MCQ-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+  const angles = [
+    'conceptual & definition twists',
+    'application, numerical & problem-solving scenarios',
+    'assertion-reason & statement-based questions',
+    'diagram/experiment/real-world case questions',
+    'less-tested subtopics & tricky distractors'
+  ];
+  const angle = angles[Math.floor(Math.random() * angles.length)];
+  const recent = getRecentMcqStems(scopeKey);
+  const avoidBlock = recent.length
+    ? `\nIMPORTANT: Do NOT repeat or slightly rephrase any of these previously generated questions:\n${recent.slice(0, 25).map((q, i) => `${i + 1}. ${q}`).join('\n')}\n`
+    : '';
+  return { variantId, angle, avoidBlock };
+}
+
 /** Save a named MCQ bank for a class */
 function saveMcqBank(classId, title, questions) {
   const id = `mcqbank-${Date.now()}`;
@@ -2039,7 +2111,11 @@ function initTeacherMcqManager() {
     const genBtn = document.getElementById('mcqAiGenBtn');
     genBtn.disabled = true;
 
+    const mcqScope = `ai::${classId}::${topic}`;
+    const v = buildMcqVariationDirective(mcqScope);
     const prompt = `You are Dr.AIMSS MCQ expert. Generate exactly ${count} ${diff} difficulty MCQ questions on: "${topic}" for Class ${classId} students (NEET/CBSE/Stateboard).
+Variant ID: ${v.variantId}
+Question Focus: Emphasize ${v.angle} so this set is completely fresh and unique.${v.avoidBlock}
 
 Format each question EXACTLY like this (no extra text before or after):
 Q1. [Question text]
@@ -2052,10 +2128,11 @@ Q2. [Question text]
 Generate all ${count} questions now. Make them exam-quality. Plain text only.`;
 
     try {
-      const result = await callAIWithFallback([{ role: 'user', content: prompt }], 4000);
+      const result = await callAIWithFallback([{ role: 'user', content: prompt }], 4000, { temperature: 1.0 });
       if (!result) throw new Error('AI unavailable');
       const qs = parseMcqText(result.text);
       if (qs.length === 0) throw new Error('Could not parse questions');
+      rememberMcqStems(mcqScope, qs);
       const title = `${topic} — Class ${classId}`;
       showPreview(qs, classId, title);
       aiStatus.innerHTML = `<span style="color:#4ade80">✅ ${qs.length} questions generated!</span>`;
@@ -2124,7 +2201,11 @@ Generate all ${count} questions now. Make them exam-quality. Plain text only.`;
       fileStatus.innerHTML = '<span style="color:var(--accent)">🤖 AI converting to MCQ format…</span>';
       // Truncate if too long
       const trimmed = text.slice(0, 6000);
+      const fileScope = `file::${classId}::${file.name}`;
+      const fv = buildMcqVariationDirective(fileScope);
       const prompt = `You are Dr.AIMSS MCQ expert. Read the following educational content and generate exactly ${count} MCQ questions from it for Class ${classId} students.
+Variant ID: ${fv.variantId}
+Question Focus: Emphasize ${fv.angle} and pick different facts/concepts from the text.${fv.avoidBlock}
 
 CONTENT:
 ${trimmed}
@@ -2139,10 +2220,11 @@ Q2. [Question text]
 
 Generate all ${count} questions now. Questions must be based strictly on the content above. Plain text only.`;
 
-      const result = await callAIWithFallback([{ role: 'user', content: prompt }], 4000);
+      const result = await callAIWithFallback([{ role: 'user', content: prompt }], 4000, { temperature: 1.0 });
       if (!result) throw new Error('AI unavailable');
       const qs = parseMcqText(result.text);
       if (qs.length === 0) throw new Error('Could not parse questions from AI response');
+      rememberMcqStems(fileScope, qs);
       const title = `${file.name.replace(/\.[^\.]+$/, '')} — Class ${classId}`;
       showPreview(qs, classId, title);
       fileStatus.innerHTML = `<span style="color:#4ade80">✅ ${qs.length} questions extracted from file!</span>`;
@@ -2259,7 +2341,7 @@ function initMcqTest() {
       activeBank = loadMcqBank(bankId);
       const bank = activeBank;
       if (!bank || !bank.questions.length) return;
-      activeQuestions = bank.questions;
+      activeQuestions = shuffleMcqQuestions(bank.questions);
       idx = 0; score = 0; locked = false;
       bankList.style.display = 'none';
       classSelect.closest('.mcq-class-row') && (classSelect.closest('.mcq-class-row').style.display = 'none');

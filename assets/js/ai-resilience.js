@@ -267,7 +267,7 @@ function getSelectedModel(providerId) {
 let _lastAIError = '';
 window.getLastAIError = () => _lastAIError;
 
-async function _callNvidiaEndpoint(providerId, messages, maxTokens) {
+async function _callNvidiaEndpoint(providerId, messages, maxTokens, opts = {}) {
   const customKey = (localStorage.getItem('aimss-custom-nvidia-key') || '').trim();
   const hasCustomKey = customKey.startsWith('nvapi-') && customKey.length > 20;
   const breaker = CIRCUIT_BREAKERS[providerId];
@@ -279,7 +279,9 @@ async function _callNvidiaEndpoint(providerId, messages, maxTokens) {
   }
 
   const selectedModel = getSelectedModel(providerId);
-  const temp = 0.7;
+  const temp = (typeof opts.temperature === 'number' && Number.isFinite(opts.temperature))
+    ? Math.min(Math.max(opts.temperature, 0), 2)
+    : 0.7;
   
   const payloadObj = {
     model: selectedModel,
@@ -461,7 +463,7 @@ async function callAIWithFallback(messages, maxTokens = 320, opts = {}) {
         continue;
       }
 
-      const text = await _callNvidiaEndpoint(providerId, messages, maxTokens);
+      const text = await _callNvidiaEndpoint(providerId, messages, maxTokens, opts);
       if (text) {
         const selectedModel = getSelectedModel(providerId);
         return { text, usedProvider: providerId, usedModel: selectedModel };

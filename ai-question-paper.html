@@ -997,6 +997,32 @@
       document.getElementById('btnPdfPaper').addEventListener('click', () => exportPDF(currentPaper, 'paper'));
       document.getElementById('btnPdfKey').addEventListener('click',   () => exportPDF(currentPaper, 'key'));
 
+      /* ── Anti-repetition & randomization helpers for Question Paper ── */
+      const QP_RECENT_KEY = 'aimss-qp-recent-questions';
+      function getRecentPaperQuestions(subject, classLevel) {
+        try {
+          const store = JSON.parse(localStorage.getItem(QP_RECENT_KEY) || '{}');
+          const key = `${subject}::${classLevel}`.toLowerCase();
+          return Array.isArray(store[key]) ? store[key] : [];
+        } catch (_) { return []; }
+      }
+      function rememberPaperQuestions(subject, classLevel, paper) {
+        try {
+          const store = JSON.parse(localStorage.getItem(QP_RECENT_KEY) || '{}');
+          const key = `${subject}::${classLevel}`.toLowerCase();
+          const prev = Array.isArray(store[key]) ? store[key] : [];
+          const fresh = [];
+          (paper?.sections || []).forEach(sec => {
+            (sec.questions || []).forEach(q => {
+              const txt = String(q.question || '').trim().replace(/\s+/g, ' ');
+              if (txt) fresh.push(txt.slice(0, 140));
+            });
+          });
+          store[key] = [...fresh, ...prev].slice(0, 35);
+          localStorage.setItem(QP_RECENT_KEY, JSON.stringify(store));
+        } catch (_) {}
+      }
+
       /* ── Generate Paper via AI ── */
       document.getElementById('qpForm').addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -1048,9 +1074,24 @@
           if (bp.cC > 0) secSpecs.push(`Section C (Long / Descriptive Answer): ${bp.cC} questions, ${bp.cM} mark(s) each${includeChoice ? ', include an "orQuestion" string for internal OR choice' : ''}`);
 
           const combinedContext = [r2PdfContext, ragContext].filter(Boolean).join('\n\n');
+          const variantId = `SET-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+          const angles = [
+            'conceptual & definition-based variations',
+            'numerical, analytical & multi-step problem-solving',
+            'real-world application & case-study scenarios',
+            'assertion-reasoning, compare-contrast & HOTS',
+            'less-obvious subtopics & tricky exam-style distractors'
+          ];
+          const chosenAngle = angles[Math.floor(Math.random() * angles.length)];
+          const recentQs = getRecentPaperQuestions(meta.subject, meta.classLevel);
+          const avoidBlock = recentQs.length
+            ? `\nCRITICAL UNIQUENESS RULE: Do NOT repeat, reuse, or slightly rephrase ANY of these previously generated questions:\n${recentQs.slice(0, 25).map((q, i) => `${i + 1}. ${q}`).join('\n')}\n`
+            : '';
 
           const prompt = `You are a senior ${meta.board} board exam paper setter for ${meta.institution}.
-Generate a complete, exam-quality question paper and answer key strictly as VALID JSON (no markdown fences, no commentary outside JSON).
+Generate a complete, fresh, unique exam-quality question paper and answer key strictly as VALID JSON (no markdown fences, no commentary outside JSON).
+Paper Variant ID: ${variantId}
+Primary Question Angle: Emphasize ${chosenAngle} while covering the requested topics.
 
 Exam Details:
 - Class/Level: ${meta.classLevel}
@@ -1063,7 +1104,7 @@ Exam Details:
 
 Required Sections:
 ${secSpecs.map((s, i) => `${i + 1}. ${s}`).join('\n')}
-${combinedContext ? `\nReference Syllabus / PDF Notes:\n${combinedContext.slice(0, 4500)}\n` : ''}
+${combinedContext ? `\nReference Syllabus / PDF Notes:\n${combinedContext.slice(0, 4500)}\n` : ''}${avoidBlock}
 
 Return strictly this JSON structure:
 {
@@ -1094,9 +1135,9 @@ Keep options array empty [] for Section B and Section C.`;
           }
 
           const res = await callAIWithFallback([
-            { role: 'system', content: 'Return ONLY valid JSON matching the requested schema. No extra text.' },
+            { role: 'system', content: 'Return ONLY valid JSON matching the requested schema. No extra text. Always create fresh, non-repetitive questions for each Paper Variant ID.' },
             { role: 'user', content: prompt }
-          ], 2800);
+          ], 2800, { temperature: 1.0 });
 
           if (!res || !res.text) {
             const reason = typeof window.getLastAIError === 'function' ? window.getLastAIError() : '';
@@ -1114,6 +1155,7 @@ Keep options array empty [] for Section B and Section C.`;
           }
 
           currentPaper = paper;
+          rememberPaperQuestions(meta.subject, meta.classLevel, paper);
           renderPaper(paper);
           savePaperToHistory(paper);
           switchTab('paper');

@@ -482,7 +482,9 @@
         return;
       }
 
-      const qs = slab.questions || [];
+      const qs = typeof shuffleMcqQuestions === 'function'
+        ? shuffleMcqQuestions(slab.questions || [])
+        : (slab.questions || []);
       let idx = 0, score = 0, locked = false;
       if (titleEl) titleEl.textContent = `📅 Daily Test: ${slab.slabLabel} — ${slab.title} (Pass: ${slab.passingPct}%)`;
       scoreEl.textContent = `Score: 0/${qs.length}`;
